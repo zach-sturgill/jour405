@@ -1,4 +1,3 @@
-
 ---
 title: "Multiple Regression Analysis in R"
 ---
@@ -34,27 +33,27 @@ summary(model)
 
 The residuals of a model are the differences between observed values and the values predicted by the model. For your model:
 
-*   **Min and Max** values indicate the range of residuals. A maximum of 4.1361 and a minimum of -4.3780 suggest that there might be some substantial errors in predictions for some cases, but generally, the errors are relatively evenly distributed around zero.
-*   **Median** close to zero (-0.0604) indicates that the model is generally centered around the actual data points, but still, some deviations exist.
+-   **Min and Max** values indicate the range of residuals. A maximum of 4.1361 and a minimum of -4.3780 suggest that there might be some substantial errors in predictions for some cases, but generally, the errors are relatively evenly distributed around zero.
+-   **Median** close to zero (-0.0604) indicates that the model is generally centered around the actual data points, but still, some deviations exist.
 
 ### Coefficients
 
 The coefficients tell us the estimated effect of each independent variable on the dependent variable:
 
-*   **Yards Gained**: The coefficient is -0.001329. This suggests a very small negative impact of yards gained on wins, but this effect is not statistically significant (p = 0.34332), implying that as yards gained increase, the number of wins slightly decreases, which is counterintuitive and likely indicates no real effect or that the model isn't capturing the complexities.
-*   **Takeaways**: The coefficient is 0.150593, suggesting that each additional takeaway is associated with an increase in wins by about 0.151, which is near the threshold of significance (p = 0.07928). This suggests a potentially meaningful, though not conventionally statistically significant, positive effect on wins.
-*   **Points Scored**: The coefficient is 0.038732, which is significant (p = 0.00665). This indicates that each additional point scored is associated with an increase in wins by about 0.039, suggesting a clear and meaningful impact.
+-   **Yards Gained**: The coefficient is -0.001329. This suggests a very small negative impact of yards gained on wins, but this effect is not statistically significant (p = 0.34332), implying that as yards gained increase, the number of wins slightly decreases, which is counterintuitive and likely indicates no real effect or that the model isn't capturing the complexities.
+-   **Takeaways**: The coefficient is 0.150593, suggesting that each additional takeaway is associated with an increase in wins by about 0.151, which is near the threshold of significance (p = 0.07928). This suggests a potentially meaningful, though not conventionally statistically significant, positive effect on wins.
+-   **Points Scored**: The coefficient is 0.038732, which is significant (p = 0.00665). This indicates that each additional point scored is associated with an increase in wins by about 0.039, suggesting a clear and meaningful impact.
 
 ### Model Fit (3 points)
 
-*   **Residual Standard Error**: The RSE of 2.072 tells us that the typical prediction by the model deviates from the actual number of wins by about 2.072 wins.
-*   **Multiple R-squared**: 0.6232 indicates that about 62.32% of the variability in wins is explained by the model, which is relatively high, suggesting a good fit.
-*   **Adjusted R-squared**: 0.5828 adjusts the R-squared for the number of predictors and indicates that about 58.28% of the variance is explained by the model after accounting for the number of variables used.
-*   **F-statistic**: The F-statistic of 15.44 with a very low p-value (4.058e-06) suggests the model as a whole is statistically significant.
+-   **Residual Standard Error**: The RSE of 2.072 tells us that the typical prediction by the model deviates from the actual number of wins by about 2.072 wins.
+-   **Multiple R-squared**: 0.6232 indicates that about 62.32% of the variability in wins is explained by the model, which is relatively high, suggesting a good fit.
+-   **Adjusted R-squared**: 0.5828 adjusts the R-squared for the number of predictors and indicates that about 58.28% of the variance is explained by the model after accounting for the number of variables used.
+-   **F-statistic**: The F-statistic of 15.44 with a very low p-value (4.058e-06) suggests the model as a whole is statistically significant.
 
 Is this a useful model, based on what you've seen? Why?
 
-ANSWER HERE
+This is a mostly useful model based on what I've seen. Statistics such as the p-value tell us that it is statistically significant and the variability and variance in the data is relatively explained by the model. The residuals tell us there may be a few significant errors in the model, as 4 wins can be a huge difference. However, the median, 1Q and 3Q tells us that the model's predictions are mostly accurate.
 
 ## Correlation Analysis
 
@@ -80,8 +79,92 @@ The results from our correlation analysis show the strength of the relationships
 
 Which of these three factors - Yards Gained, Takeaways and Points Scored - have the most impact on wins? Are there any that do not seem impactful at all?
 
-ANSWER HERE
+Points scored has the most impact on wins as it has the strongest correlation, 0.71, with wins. Yards gained is not impactful as it has the lowest correlation with wins. Additionally, when taking it out of the model the some of the statistics stayed exactly the same while others only slightly changed.
 
 ## Using the Model (3 points)
 
 Without using the words "multiple regression model", describe how you could use this model to cover a team or game.
+
+I could use this to cover a team or game by using the statistics to explain why a team may be winning or losing or to explain why a team won or lost a specific game. For example, I could explain how getting takeaways has a somewhat strong correlation with winning and could explain that yards gained does not necessarily matter.
+
+# Logistic Regression
+
+So far we've predicted a number: how many games a team wins. But many questions journalists ask have yes-or-no answers. Did the team make the playoffs? Did the candidate win? Did the bill pass? For outcomes like these, we use **logistic regression**. Instead of predicting a number of wins, it predicts the *probability* that something happens.
+
+## Creating a Yes/No Outcome
+
+Our data doesn't have a yes/no column, so we'll make one. In the 2019 season, teams played 16 games, so a team needed at least 9 wins for a winning record, so we'll create a column called `winning` that is 1 if a team won at least 9 games and 0 if it didn't.
+
+```{r}
+teams <- teams |> mutate(winning = if_else(Wins >= 9, 1, 0))
+
+teams |> count(winning)
+```
+
+In 2019, 13 teams had a winning record and 19 did not.
+
+## Building the Model
+
+The code looks a lot like `lm()`, with two changes: we use `glm()` (generalized linear model), and we tell it `family = binomial` because our outcome has only two possible values. Let's start with one predictor, `Points Scored`.
+
+```{r}
+logit_model <- glm(winning ~ `Points Scored`, data = teams, family = binomial)
+summary(logit_model)
+```
+
+The p-value for `Points Scored` is about 0.004, so points scored is a statistically significant predictor of whether a team has a winning season. But the coefficient (about 0.029) is harder to interpret than in a linear model. It isn't "wins per point" — it's measured in *log odds*, which almost nobody thinks in.
+
+## Odds Ratios
+
+To make the coefficient readable, we convert it with `exp()`. The result is an **odds ratio**: how much the odds of a winning season are multiplied for each one-unit increase in the predictor.
+
+```{r}
+exp(coef(logit_model))
+```
+
+The odds ratio for `Points Scored` is about 1.029. That means each additional point scored over a season multiplies the odds of a winning record by 1.029 — roughly a 3% increase in the odds. An odds ratio above 1 means the factor helps; below 1 means it hurts; exactly 1 means it makes no difference.
+
+## Predicting Probabilities
+
+The most useful thing a logistic model can do for a journalist is produce a probability. Here we ask: what's the chance of a winning record for a team that scores 300, 400 or 450 points in a season?
+
+```{r}
+new_teams <- tibble(`Points Scored` = c(300, 400, 450))
+
+new_teams |> mutate(probability = predict(logit_model, newdata = new_teams, type = "response"))
+```
+
+A team scoring 300 points has only about an 8% chance of a winning record. At 400 points, it's about 62%, and at 450 it's about 87%. Notice the probabilities never go below 0 or above 1 — that's one advantage of logistic regression over a linear model for yes/no questions.
+
+## Turnovers and Winning Seasons (2 points)
+
+Football broadcasters love to say turnovers decide games. Let's test that by creating a turnover margin: takeaways minus giveaways.
+
+```{r}
+teams <- teams |> mutate(turnover_margin = Takeaways - Giveaways)
+
+turnover_model <- glm(winning ~ turnover_margin, data = teams, family = binomial)
+summary(turnover_model)
+exp(coef(turnover_model))
+```
+
+Evaluate the model and the odds ratio. Is the result significant and how much of an odds multiplier is each additional turnover?
+
+The result is significant as the p-value is 0.007. The odds ratio is 1.39 which tells us with each takeaway the odds of a winning season go up by 39%.
+
+## A Word of Caution
+
+Logistic regression needs more data than linear regression to find reliable patterns, because a yes/no outcome carries less information than a number. We only have 32 teams. If you try the same three predictors we used in the linear model above, none of them is statistically significant:
+
+```{r}
+full_logit <- glm(winning ~ `Yards Gained` + Takeaways + `Points Scored`, data = teams, family = binomial)
+summary(full_logit)
+```
+
+That doesn't mean those factors don't matter — the linear model showed that points scored clearly does. It means that with this little data, adding several related predictors to a logistic model makes it hard to separate their effects.
+
+## Comparing the Two Approaches (3 points)
+
+What's the difference between what the linear model tells you and what the logistic model tells you? Which would you use to write a preview story about whether a team is likely to finish with a winning record, and why?
+
+The linear model predicts the number of wins that a team will get while the logistic model predicts the probability of something like a winning season. I would use the logistic model to write a preview story about whether a team is likely to finish with a winning record because it predicts how likely that outcome is while the linear model predicts a specific number of wins. For example, if the logistic model predicts a team will have a winning record, they could go anywhere from 9-7 to 16-0. The linear model might predict a team to get 12 wins, but it doesn't tell us how likely that outcome is.
